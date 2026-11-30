@@ -153,7 +153,7 @@ Este módulo es específico para los grupos con 4 alumnos y su objetivo será ap
 | **2**  | Desarrollar **Tareas 2.1 y 2.2** en Cypher y probar en Neo4j Browser.                                     | Ciclos y *smurfing* funcionando desde Python.                    |
 | **3**  | Completar **Tarea 2.3** (y **4.2** en grupo de 4) e integrar `m2_consultas_cypher.py`.                    | Módulo 2 cerrado y documentado.                                  |
 | **4**  | Construir `nx.DiGraph()`, calcular centralidades y métricas en Pandas (**3.1 y 3.2**; **4.3**).           | DataFrame completo de nodos con métricas de flujo y centralidad. |
-| **5**  | Aplicar filtro de **Hipótesis $H_1$ (3.3)**, redactar acusación forense, **defensa + examen individual**. | Entrega final, defensa y prueba individual.                      |
+| **5**  | Aplicar filtro de **Hipótesis H1 (3.3)**, redactar acusación forense, **defensa + examen individual**. | Entrega final, defensa y prueba individual.                      |
 
 
 
@@ -161,7 +161,7 @@ Este módulo es específico para los grupos con 4 alumnos y su objetivo será ap
 
 - **70 % Individual:**
   - **45 % Examen técnico de código** (corte mínimo **4,0**): 70 % sobre tu módulo asignado y 30 % sobre el código de tus compañeros.
-  - **15 % Memoria individual de evidencias** (máx. 2 páginas PDF): Justificación de tu contribución técnica, pruebas ejecutadas y aprendizajes del módulo.
-  - **10 % Coevaluación entre pares:** Rúbrica de 1 a 4 sobre compromiso, aportación técnica y comunicación.
-- **30 % Grupal:** Repositorio Git con Docker funcional, scripts operativos, acta forense y **defensa en vivo (5 min)** con inyección de transacciones/cartera a localizar.
+  - **15 % Memoria individual de evidencias** (máx. 2 páginas PDF): justificación de tu contribución técnica, pruebas ejecutadas y aprendizajes del módulo.
+  - **10 % Coevaluación entre pares:** rúbrica de 1 a 4 sobre compromiso, aportación técnica y comunicación.
+- **30 % Grupal:** repositorio Git con Docker funcional, scripts operativos, acta forense y **defensa en vivo (5 min)** con inyección de transacciones/cartera a localizar.
 

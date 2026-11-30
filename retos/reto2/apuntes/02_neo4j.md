@@ -23,22 +23,118 @@ A diferencia de los motores que exponen únicamente una interfaz web o HTTP pesa
 - **Sesión (`driver.session(...)`)**: canal lógico de trabajo sobre una base de datos concreta. Las sesiones son económicas de abrir y cerrar; no deben compartirse de forma concurrente entre hilos sin control.
 - **Transacciones (`execute_read` / `execute_write`)**: unidad atómica de ejecución (cumple propiedades ACID). Distinguir entre **lectura** (`execute_read`) y **escritura** (`execute_write`) permite que el *driver* aplique reintentos automáticos ante fallos transitorios y dirija cada operación al rol adecuado si el despliegue crece a un clúster.
 
-![Comunicación de la aplicación con Neo4j](image.png)
+![Comunicación de la aplicación con Neo4j](arquitectura.png)
 
 Para interactuar con la base de datos podemos hacerlo desde la interfaz web que proporciona (por defecto en el puerto `7474`) o bien programáticamente usando el protocolo Bolt.
 
-![Interfaz Web Neo4j](image-1.png)
+![Interfaz Web Neo4j](interfaz_web.png)
 
 ### 1.2.- Conexión desde Python
 
 
-**TODO**
+Para conectar Python con Neo4j necesitamos instalar el driver oficial con `!pip install neo4j`.
+
+El primer paso es inicializar le driver usando el objeto `GraphDatabase.driver`, el cual gestiona el pool de conexiones. 
+
+```python
+from neo4j import GraphDatabase
+
+# Configuración de credenciales
+URI = "neo4j://localhost:7687"
+AUTH = ("neo4j", "tu_contraseña_aqui")
+
+# Crear la instancia del driver
+driver = GraphDatabase.driver(URI, auth=AUTH)
+
+# Verificar que la conexión funciona correctamente
+try:
+    driver.verify_connectivity()
+    print("Conexión exitosa a Neo4j")
+except Exception as e:
+    print(f"Error al conectar: {e}")
+```
+
+A partir de aquí ya podremos interactuar con Neo4j lanzando las consultas mediante la función `driver.execute_query()`, ya que se encarga de abrir las sesiones automáticamente.
+
+Aunque en el siguiente apartado veremos con más detalle como trabajar con Neo4j, observa cómo es el código para lanzar una consulta de creación de un nodo  Python:
+
+```python
+query_crear = """
+  CREATE (p:Persona {nombre: $nombre, edad: $edad})
+  RETURN p
+"""
+
+# Ejecutamos pasando los parámetros de forma segura (evita inyección Cypher)
+records, summary, keys = driver.execute_query(
+    query_crear,
+    nombre="Ana",
+    edad=29,
+    database_="neo4j"
+)
+
+print(f"Nodos creados: {summary.counters.nodes_created}")
+```
+En el siguiente ejemplo puedes ver cómo lanzar una operación de lectura en la base de datos:
+
+```python
+query_leer = """
+  MATCH (p:Persona)
+  WHERE p.edad >= $edad_minima
+  RETURN p.nombre AS Nombre, p.edad AS Edad
+"""
+
+records, summary, keys = driver.execute_query(
+    query_leer,
+    edad_minima=20,
+    database_="neo4j"
+)
+
+# Iterar sobre los resultados
+for record in records:
+    print(f"Nombre: {record['Nombre']} - Edad: {record['Edad']}")
+```
+
+Una característica de Neo4j es que podemos transformar el resultado directamente a Pandas usando `result_transformer_`, tal como puedes ver en el siguiente ejemplo:
+
+```python
+import pandas as pd
+from neo4j import Result
+
+query = """
+  MATCH (p:Persona)
+  RETURN p.nombre AS Nombre, p.edad AS Edad
+"""
+
+# Transformar directamente a DataFrame de Pandas
+df = driver.execute_query(
+    query,
+    database_="neo4j",
+    result_transformer_=Result.to_df
+)
+
+# Mostrar tabla
+df.head()
+```
+
+Cuando finalicemos el trabajo en Neo4j, es una buena práctica cerrar el driver para liberar los recursos y conexiones abiertas:
+
+```python
+driver.close()
+print("Conexión cerrada.")
+```
+
+
+
 
 ## 2. Modelado del grafo de propiedades
 
-Neo4j utiliza el modelo de **Grafo de Propiedades Etiquetadas (Labeled Property Graph)**. Antes de escribir una sola línea de código para insertar datos, conviene diseñar qué elementos serán nodos, cuáles serán relaciones y qué información viajará como propiedades.
+Vamos a profundizar en el manejo de Neo4j almacenando los **datos de una red social**, algo que se adapta muy bien a este tipo de bases de datos ya que son datos fuertemente relacionados.
+
+Neo4j utiliza el modelo de **Grafo de Propiedades Etiquetadas (Labeled Property Graph)**, donde tanto los nodos como las relaciones pueden tener etiquetas asociadas. Por lo tanto, antes de escribir una sola línea de código para insertar datos, conviene diseñar qué elementos serán nodos, cuáles serán relaciones y qué información viajará como propiedades.
 
 ### 2.1.- Los 4 elementos básicos
+
+En Neo4j tenemos 4 tipos de elementos básicos:
 
 1. **Nodos `()`:** representan las entidades del dominio (sustantivos). Equivalen de forma aproximada a las filas de una tabla en SQL.
 2. **Etiquetas (`:Label`):** agrupan nodos del mismo tipo (como el nombre de una tabla, pero un mismo nodo puede tener varias etiquetas a la vez). Por convención se escriben en `PascalCase` y en singular (`:Usuario`, `:Post`).
@@ -326,7 +422,6 @@ driver.execute_query("""
 print("Relaciones creadas correctamente.")
 ```
 
----
 
 ### 4.2. Comprobación desde Python
 
@@ -357,10 +452,17 @@ PUBLICA: 4
 Una de las mayores ventajas de Neo4j es poder inspeccionar el grafo visualmente. Si abres **Neo4j Browser** (recuerda que por defecto se encuentra en el puerto 7474) y ejecutas esta consulta:
 
 ```cypher
-MATCH (n) RETURN n
+  MATCH (n)
+  OPTIONAL MATCH (n)-[r]->(m)
+  RETURN n, r, m
+  LIMIT 25
 ```
 
+![Grafo cargado](grafo_cargado.png)
+
 Como nuestro grafo es pequeño (13 nodos y 25 relaciones), verás la red social completa en pantalla. También puedes ejecutar `CALL db.schema.visualization()` para ver el **esquema resumido** de etiquetas y tipos de relaciones que acaban de construir.
+
+![Esquema](esquema.png)
 
 
 ## 5. Consultas básicas y agregaciones desde Python
@@ -680,16 +782,16 @@ Antes de empezar, asegúrate de tener el grafo en su estado inicial volviendo a 
 
 **Objetivo:** Obtener el `username` y el `nombre` de todos los usuarios que **no han publicado ningún post** todavía, ordenados alfabéticamente por `username`.
 
-* **Pista:** Puedes resolverlo filtrando con `WHERE NOT (u)-[:PUBLICA]->(:Post)`.
-* **Salida esperada:** `@david_r (David)` y `@elena_s (Elena)`.
+- **Pista:** Puedes resolverlo filtrando con `WHERE NOT (u)-[:PUBLICA]->(:Post)`.
+- **Salida esperada:** `@david_r (David)` y `@elena_s (Elena)`.
 
 
 ### Reto 2: Seguimiento mutuo (Nivel intermedio)
 
 **Objetivo:** Encontrar todas las parejas de usuarios que se siguen **mutuamente** (`A` sigue a `B` y `B` sigue a `A`). Cada pareja debe aparecer **una sola vez** en el resultado (no muestres tanto `ana_dev - bruno_g` como `bruno_g - ana_dev`).
 
-* **Pista:** Usa un patrón con dos relaciones en sentidos opuestos entre `u1` y `u2`, y añade una condición de desigualdad en el `WHERE` (`u1.username < u2.username`) para eliminar los duplicados simétricos.
-* **Salida esperada:** `@ana_dev <-> @bruno_g`.
+- **Pista:** Usa un patrón con dos relaciones en sentidos opuestos entre `u1` y `u2`, y añade una condición de desigualdad en el `WHERE` (`u1.username < u2.username`) para eliminar los duplicados simétricos.
+- **Salida esperada:** `@ana_dev <-> @bruno_g`.
 
 
 
@@ -703,15 +805,15 @@ Antes de empezar, asegúrate de tener el grafo en su estado inicial volviendo a 
 
 Ordena el resultado de mayor a menor número de *likes* totales (y, en caso de empate, por número de seguidores). **Todos los usuarios deben aparecer**, aunque tengan 0 seguidores o 0 *likes*.
 
-* **Pista:** Necesitarás encadenar `OPTIONAL MATCH` para no perder a los usuarios sin posts o sin seguidores, y usar `count(DISTINCT ...)` para evitar que las combinaciones multipliquen los conteos.
-* **Salida esperada (primeros puestos):**
-* `@ana_dev`: 3 seguidores | 4 likes totales
-* `@bruno_g`: 1 seguidor | 2 likes totales
-* `@carla_m`: 1 seguidor | 1 like total
+- **Pista:** Necesitarás encadenar `OPTIONAL MATCH` para no perder a los usuarios sin posts o sin seguidores, y usar `count(DISTINCT ...)` para evitar que las combinaciones multipliquen los conteos.
+- **Salida esperada (primeros puestos):**
+  
+  - `@ana_dev`: 3 seguidores | 4 likes totales
+  - `@bruno_g`: 1 seguidor | 2 likes totales
+  - `@carla_m`: 1 seguidor | 1 like total
 
 
 
----
 
 ### Reto 4: Motor de recomendación por intereses comunes (Nivel avanzado)
 
@@ -723,10 +825,11 @@ Ordena el resultado de mayor a menor número de *likes* totales (y, en caso de e
 
 Devuelve el `username` del usuario recomendado y la lista de *hashtags* en común por los que se le recomienda, ordenado por el número de *hashtags* compartidos de mayor a menor.
 
-* **Pista:** Traza el camino completo en `MATCH`: `(u)-[:DA_LIKE]->(:Post)-[:TIENE_HASHTAG]->(h:Hashtag)<-[:TIENE_HASHTAG]-(:Post)<-[:DA_LIKE]-(sugerido:Usuario)` y usa `collect(DISTINCT h.nombre)`.
-* **Salida esperada para `@elena_s`:**
-* `@bruno_g` (intereses comunes: `#neo4j`, `#python`)
-* `@carla_m` (intereses comunes: `#neo4j`)
-* `@david_r` (intereses comunes: `#neo4j`)
+- **Pista:** Traza el camino completo en `MATCH`: `(u)-[:DA_LIKE]->(:Post)-[:TIENE_HASHTAG]->(h:Hashtag)<-[:TIENE_HASHTAG]-(:Post)<-[:DA_LIKE]-(sugerido:Usuario)` y usa `collect(DISTINCT h.nombre)`.
+- **Salida esperada para `@elena_s`:**
+
+  - `@bruno_g` (intereses comunes: `#neo4j`, `#python`)
+  - `@carla_m` (intereses comunes: `#neo4j`)
+  - `@david_r` (intereses comunes: `#neo4j`)
 
 
