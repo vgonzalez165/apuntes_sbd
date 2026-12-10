@@ -1,0 +1,32 @@
+G1 (3):
+García González, Álvaro, 
+Martínez Martín, Sergio, 
+Álvarez González, Luis Alberto
+
+G2 (3): 
+Domínguez Pérez, Ana Belén, 
+Gutiérrez Gutiérrez, Juan, 
+del Río Olmedo, Nuria
+
+G3 (3): 
+González Suárez, Víctor, 
+González Tejedor, Samuel, 
+Rodríguez Pérez, Mónica
+
+G4 (3): 
+Báez da Motta, Andrés, 
+Redondo Fernández, Alejandro, 
+Retuerta Monge, Lucas
+Vila García, Hugo
+
+G5 (4): 
+Alonso Álvarez, Carolina, 
+Blanco Barredo, Diego, 
+López Fernández, Pablo, 
+Mateos Rodríguez, Daniel
+
+G6 (4): 
+Agramonte Guerrero, Lester B., 
+Díaz Alcoba, Rubén, 
+Ferrero Vega, Víctor, `
+Mendoza Mayo, Pablo
